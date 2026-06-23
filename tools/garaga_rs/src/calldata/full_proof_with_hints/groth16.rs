@@ -94,6 +94,15 @@ impl Groth16Proof {
             let vkey_limbs = biguint_split::<2, 128>(vkey_int);
             cd.extend(vkey_limbs.iter().map(|&x| BigUint::from(x)));
 
+            // SP1 v6.1.0 extra groth16 public inputs, in order: exit_code, vk_root, nonce.
+            // (public_inputs == [vkey, pub_input_hash, exit_code, vk_root, nonce])
+            // pub_input_hash (index 1) is recomputed on-chain from public_values, so it is
+            // NOT serialized here.
+            for idx in [2usize, 3, 4] {
+                let limbs = biguint_split::<2, 128>(&self.public_inputs[idx]);
+                cd.extend(limbs.iter().map(|&x| BigUint::from(x)));
+            }
+
             // Serialize public_values (public_inputs_sp1) as u32 array
             // This matches Python SP1 serialization exactly
             let n_bytes = public_values.len();

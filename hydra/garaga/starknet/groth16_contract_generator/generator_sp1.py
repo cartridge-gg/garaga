@@ -83,6 +83,9 @@ def gen_sp1_groth16_verifier(
                         let fph = deserialize_full_proof_with_hints_sp1(full_proof_with_hints);
                         let groth16_proof = fph.groth16_proof;
                         let vkey = fph.vkey;
+                        let exit_code = fph.exit_code;
+                        let vk_root = fph.vk_root;
+                        let nonce = fph.nonce;
                         let public_inputs_sp1 = fph.public_inputs_sp1;
                         let mpcheck_hint = fph.mpcheck_hint;
                         let msm_hint = fph.msm_hint;
@@ -104,6 +107,9 @@ def gen_sp1_groth16_verifier(
                                 Serde::serialize(@N_PUBLIC_INPUTS, ref msm_calldata);
                                 Serde::serialize(@vkey, ref msm_calldata);
                                 Serde::serialize(@pub_input_hash, ref msm_calldata);
+                                Serde::serialize(@exit_code, ref msm_calldata);
+                                Serde::serialize(@vk_root, ref msm_calldata);
+                                Serde::serialize(@nonce, ref msm_calldata);
                                 // Complete with the curve indentifier ({curve_id.value} for {curve_id.name}):
                                 msm_calldata.append({curve_id.value});
                                 // Add the hint array.

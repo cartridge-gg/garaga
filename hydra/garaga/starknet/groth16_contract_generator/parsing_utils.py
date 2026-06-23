@@ -504,6 +504,11 @@ class Groth16Proof:
         assert (
             _selector == SP1_VERIFIER_HASH[:4]
         ), f"Invalid SP1 proof version. Expected {SP1_VERIFIER_HASH[:4]} for version {SP1_VERIFIER_VERSION}, got {_selector}\n Please use SP1 verifier version {SP1_VERIFIER_VERSION} or contact garaga developers to update the SP1 verifier version."
+        # SP1 v6.1.0 layout after selector: exitCode(32) | vkRoot(32) | nonce(32) | 8 groth16 words.
+        exit_code = int.from_bytes(proof[0:32], "big")
+        vk_root = int.from_bytes(proof[32:64], "big")
+        nonce = int.from_bytes(proof[64:96], "big")
+        proof = proof[96:]
         pub_input_hash: bytes = hashlib.sha256(public_inputs).digest()
         pub_input_hash: int = int.from_bytes(pub_input_hash, "big") % (
             2**253
@@ -531,7 +536,13 @@ class Groth16Proof:
                 y=int.from_bytes(proof[224:256], "big"),
                 curve_id=CurveID.BN254,
             ),
-            public_inputs=[int.from_bytes(vkey, "big"), pub_input_hash],
+            public_inputs=[
+                int.from_bytes(vkey, "big"),
+                pub_input_hash,
+                exit_code,
+                vk_root,
+                nonce,
+            ],
             public_inputs_sp1=public_inputs,
         )
 
@@ -562,6 +573,12 @@ class Groth16Proof:
             # SP1 mode.
             # Public inputs 0 is vkey
             cd.extend(io.bigint_split(self.public_inputs[0], 2, 2**128))
+            # SP1 v6.1.0 extra groth16 public inputs: exit_code, vk_root, nonce
+            # (public_inputs == [vkey, pub_input_hash, exit_code, vk_root, nonce]).
+            # pub_input_hash (index 1) is recomputed on-chain from public_inputs_sp1,
+            # so it is NOT serialized here.
+            for idx in (2, 3, 4):
+                cd.extend(io.bigint_split(self.public_inputs[idx], 2, 2**128))
             # Public inputs 1 is sha256(public_inputs_sp1) % 2**253
             # We serialize pub_inputs_sp1 as u32 array for Cairo sha256.
             n_bytes = len(self.public_inputs_sp1)

@@ -11,6 +11,11 @@ use super::sp1_constants::{ic, precomputed_lines, vk};
 pub struct FullProofWithHintsSP1 {
     pub groth16_proof: Groth16ProofRaw,
     pub vkey: u256,
+    // SP1 v6.1.0: groth16 public inputs are
+    // [vkey, sha256(public_values)%2^253, exit_code, vk_root, nonce].
+    pub exit_code: u256,
+    pub vk_root: u256,
+    pub nonce: u256,
     pub public_inputs_sp1: Array<u32>,
     pub mpcheck_hint: MPCheckHintBN254,
     pub msm_hint: Span<felt252>,
@@ -109,6 +114,19 @@ pub fn deserialize_full_proof_with_hints_sp1(
         low: (*serialized.pop_front().unwrap()).try_into().unwrap(),
         high: (*serialized.pop_front().unwrap()).try_into().unwrap(),
     };
+    // SP1 v6.1.0 extra groth16 public inputs: exit_code, vk_root, nonce (each u256 low/high).
+    let exit_code = u256 {
+        low: (*serialized.pop_front().unwrap()).try_into().unwrap(),
+        high: (*serialized.pop_front().unwrap()).try_into().unwrap(),
+    };
+    let vk_root = u256 {
+        low: (*serialized.pop_front().unwrap()).try_into().unwrap(),
+        high: (*serialized.pop_front().unwrap()).try_into().unwrap(),
+    };
+    let nonce = u256 {
+        low: (*serialized.pop_front().unwrap()).try_into().unwrap(),
+        high: (*serialized.pop_front().unwrap()).try_into().unwrap(),
+    };
     let n_words: u32 = (*serialized.pop_front().unwrap()).try_into().unwrap();
     let mut public_inputs_sp1: Array<u32> = array![];
 
@@ -131,6 +149,9 @@ pub fn deserialize_full_proof_with_hints_sp1(
     return FullProofWithHintsSP1 {
         groth16_proof: groth16_proof_raw,
         vkey: vkey,
+        exit_code: exit_code,
+        vk_root: vk_root,
+        nonce: nonce,
         public_inputs_sp1: public_inputs_sp1,
         mpcheck_hint: mpcheck_hint,
         msm_hint: msm_hint,
@@ -139,6 +160,9 @@ pub fn deserialize_full_proof_with_hints_sp1(
 pub fn verify_groth16_sp1(proof: FullProofWithHintsSP1) -> Result<Span<u256>, felt252> {
     let groth16_proof_raw = proof.groth16_proof;
     let vkey = proof.vkey;
+    let exit_code = proof.exit_code;
+    let vk_root = proof.vk_root;
+    let nonce = proof.nonce;
     let public_inputs_sp1 = proof.public_inputs_sp1;
     let mpcheck_hint = proof.mpcheck_hint;
     let mut msm_hint = proof.msm_hint;
@@ -148,7 +172,7 @@ pub fn verify_groth16_sp1(proof: FullProofWithHintsSP1) -> Result<Span<u256>, fe
         public_inputs_sp1,
     );
 
-    let proof_pub_input = array![vkey, pub_input_hash];
+    let proof_pub_input = array![vkey, pub_input_hash, exit_code, vk_root, nonce];
 
     let proof = Groth16Proof { raw: groth16_proof_raw, public_inputs: proof_pub_input.span() };
 
